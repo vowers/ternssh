@@ -72,7 +72,7 @@ export async function listServersRaw(
   const { results } = await db
     .prepare(
       `SELECT id, user_id, name, host, port, username, auth_type, credential_ref,
-              connection_type, tunnel_credential_ref,
+              connection_type, tunnel_credential_ref, host_fingerprint,
               group_id, sort_order, created_at, updated_at
        FROM servers WHERE user_id = ? ORDER BY sort_order ASC, created_at ASC`,
     )
@@ -140,7 +140,7 @@ export async function getServer(
   return db
     .prepare(
       `SELECT id, user_id, name, host, port, username, auth_type, credential_ref,
-              connection_type, tunnel_credential_ref,
+              connection_type, tunnel_credential_ref, host_fingerprint,
               group_id, sort_order, created_at, updated_at
        FROM servers WHERE id = ? AND user_id = ?`,
     )
@@ -315,8 +315,8 @@ export async function createServer(
     db
       .prepare(
         `INSERT INTO servers (id, user_id, name, host, port, username, auth_type, credential_ref,
-                              connection_type, tunnel_credential_ref, group_id, sort_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                              connection_type, tunnel_credential_ref, host_fingerprint, group_id, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         serverId,
@@ -329,6 +329,7 @@ export async function createServer(
         credentialId,
         connectionType,
         tunnelCredentialId,
+        null,
         groupId,
         sortOrder,
       ),
@@ -420,6 +421,7 @@ export async function updateServer(
     db
       .prepare(
         `UPDATE servers SET
+          host_fingerprint = CASE WHEN host = ? AND port = ? AND connection_type = ? THEN host_fingerprint ELSE NULL END,
           name = ?,
           host = ?,
           port = ?,
@@ -432,6 +434,9 @@ export async function updateServer(
          WHERE id = ? AND user_id = ?`,
       )
       .bind(
+        input.host ?? existing.host,
+        input.port ?? existing.port,
+        nextConnectionType,
         input.name ?? existing.name,
         input.host ?? existing.host,
         input.port ?? existing.port,
